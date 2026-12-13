@@ -215,6 +215,8 @@
             font-size: 0.9rem;
             font-weight: 600;
         }
+        #sound-status { display:none; margin:10px auto 0; border:1px solid var(--lv-gold); background:#fff; color:var(--lv-dark); padding:7px 14px; border-radius:999px; font-size:.75rem; cursor:pointer; }
+        body.admin-mode #sound-status { display:inline-block; }
     </style>
 </head>
 <body>
@@ -222,6 +224,7 @@
 <header>
     <h1 onclick="handleAdminToggle()">OVERCOOKED CAFE</h1>
     <div id="mode-status">Casual Dining</div>
+    <button id="sound-status" type="button" onclick="unlockOrderSound(true)">提示聲：未開啟，撳一下開啟</button>
 </header>
 
 <div class="tabs-wrapper">
@@ -255,32 +258,104 @@
     const SUPABASE_KEY = 'sb_publishable_bnnah-2fsCaQnKZDoKNJQw_NuYQVvKi';
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // 建立提示音效物件
-    const orderAlertSound = new Audio('ScreenRecording_02-02-2026 21-26-23_1.m4a');
+    // Admin 新訂單提示：只播聲音，Realtime + 輪詢備援
+    const orderAlertSound = new Audio(encodeURI('ScreenRecording_02-02-2026 21-26-23_1.m4a'));
+    orderAlertSound.preload = 'auto';
+    let isAdmin = false;
+    let soundUnlocked = false;
+    let lastSeenOrderId = null;
+    let alertedOrderIds = new Set();
+    let orderPollTimer = null;
+    let currentCategory = "";
 
-    // Supabase 實時監聽訂單寫入事件
+    function setSoundStatus(text) {
+        const el = document.getElementById('sound-status');
+        if (el) el.innerText = text;
+    }
+
+    async function unlockOrderSound(test = false) {
+        try {
+            orderAlertSound.muted = !test;
+            orderAlertSound.currentTime = 0;
+            await orderAlertSound.play();
+            orderAlertSound.pause();
+            orderAlertSound.currentTime = 0;
+            orderAlertSound.muted = false;
+            soundUnlocked = true;
+            setSoundStatus(test ? '提示聲：已開啟（啱啱試播）' : '提示聲：已開啟');
+            return true;
+        } catch (err) {
+            soundUnlocked = false;
+            orderAlertSound.muted = false;
+            setSoundStatus('提示聲：未開啟，撳一下開啟');
+            console.warn('提示聲解鎖失敗', err);
+            return false;
+        }
+    }
+
+    async function playOrderAlert() {
+        try {
+            orderAlertSound.muted = false;
+            orderAlertSound.currentTime = 0;
+            await orderAlertSound.play();
+            soundUnlocked = true;
+            setSoundStatus('提示聲：已開啟');
+        } catch (err) {
+            soundUnlocked = false;
+            setSoundStatus('提示聲：播放被阻擋，撳一下開啟');
+            console.warn('新訂單提示聲播放失敗', err);
+        }
+    }
+
+    function handleNewOrder(order) {
+        if (!isAdmin || !order) return;
+        const id = order.id;
+        if (id != null) {
+            if (alertedOrderIds.has(id)) return;
+            alertedOrderIds.add(id);
+            if (lastSeenOrderId == null || id > lastSeenOrderId) lastSeenOrderId = id;
+        }
+        playOrderAlert();
+        if (currentCategory === 'RECORD') generateSummary();
+    }
+
+    async function primeLatestOrderId() {
+        const { data, error } = await _supabase.from('overcooked_orders').select('id').order('id', { ascending: false }).limit(1);
+        if (!error && data && data.length) {
+            lastSeenOrderId = data[0].id;
+            alertedOrderIds.add(lastSeenOrderId);
+        }
+    }
+
+    async function pollForNewOrders() {
+        if (!isAdmin) return;
+        let query = _supabase.from('overcooked_orders').select('*').order('id', { ascending: true });
+        if (lastSeenOrderId != null) query = query.gt('id', lastSeenOrderId);
+        const { data, error } = await query;
+        if (error) { console.warn('新訂單輪詢失敗', error); return; }
+        (data || []).forEach(handleNewOrder);
+    }
+
+    function startOrderPolling() {
+        stopOrderPolling();
+        orderPollTimer = setInterval(pollForNewOrders, 5000);
+    }
+    function stopOrderPolling() {
+        if (orderPollTimer) clearInterval(orderPollTimer);
+        orderPollTimer = null;
+    }
+
     _supabase.channel('public:overcooked_orders')
-        .on(
-            'postgres_changes',
-            { event: 'INSERT', schema: 'public', table: 'overcooked_orders' },
-            (payload) => {
-                if (isAdmin) {
-                    // 若當前是 Admin，播放音效
-                    orderAlertSound.play().catch(err => console.log('音效播放失敗或被瀏覽器阻擋:', err));
-                    
-                    // 若剛好停留在 RECORD 頁面，自動重整畫面以顯示新訂單
-                    if (currentCategory === "RECORD") {
-                        generateSummary();
-                    }
-                }
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'overcooked_orders' }, payload => handleNewOrder(payload.new))
+        .subscribe(status => {
+            console.info('訂單 Realtime 狀態：', status);
+            if (isAdmin && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')) {
+                setSoundStatus('提示聲：即時連線異常，已啟用輪詢備援');
             }
-        )
-        .subscribe();
+        });
 
     let cart = [];
-    let isAdmin = false;
     let fullMenu = [];
-    let currentCategory = "";
 
     async function init(targetCategory = null, shouldScrollTop = false) {
         const { data: menuData, error } = await _supabase
@@ -360,7 +435,7 @@
                         </button>
                     </div>
                 </div>
-                ${isAvail ? `<button class="add-btn" onclick="addToCart('${item.name}', ${item.price})">+</button>` : ''}
+                ${isAvail ? `<button class="add-btn" onclick="addToCartById(${item.id})">+</button>` : ''}
             `;
             container.appendChild(div);
         });
@@ -429,24 +504,21 @@
         init(currentCategory, false);
     }
 
-    function handleAdminToggle() {
+    async function handleAdminToggle() {
         if (!isAdmin) {
             if (prompt("Admin Password:") === "1234") {
                 isAdmin = true;
                 document.body.classList.add('admin-mode');
                 document.getElementById('mode-status').innerText = "ADMIN MODE";
-                
-                // Admin 登入後確保解鎖瀏覽器音效權限（部分瀏覽器需要手動觸發才能播音效）
-                orderAlertSound.play().then(() => {
-                    orderAlertSound.pause();
-                    orderAlertSound.currentTime = 0;
-                }).catch(e => console.log("初始化音效準備完畢", e));
-
+                await primeLatestOrderId();
+                await unlockOrderSound(false);
+                startOrderPolling();
                 init(currentCategory, false);
             }
         } else {
             if (confirm("確定要登出管理員模式嗎？")) {
                 isAdmin = false;
+                stopOrderPolling();
                 document.body.classList.remove('admin-mode');
                 document.getElementById('mode-status').innerText = "Casual Dining";
                 init(currentCategory, false);
@@ -454,6 +526,11 @@
         }
     }
 
+    function addToCartById(id) {
+        const item = fullMenu.find(m => m.id === id);
+        if (item) addToCart(item.name, item.price);
+    }
+    function updateQtyByName(name, delta) { updateQty(name, delta); }
     function addToCart(name, price) { 
         const existingItem = cart.find(c => c.name === name);
         if (existingItem) {
@@ -515,9 +592,9 @@
                     <div class="cart-detail-price">$${item.price * item.qty}</div>
                 </div>
                 <div class="cart-detail-controls">
-                    <button class="qty-btn" onclick="updateQty('${item.name}', -1)">-</button>
+                    <button class="qty-btn" onclick="updateQtyByName(this.dataset.name, -1)" data-name="${item.name.replace(/"/g, '&quot;')}">-</button>
                     <span class="qty-display">${item.qty}</span>
-                    <button class="qty-btn" onclick="updateQty('${item.name}', 1)">+</button>
+                    <button class="qty-btn" onclick="updateQtyByName(this.dataset.name, 1)" data-name="${item.name.replace(/"/g, '&quot;')}">+</button>
                 </div>
             </div>
             `;
@@ -546,8 +623,13 @@
         
         const { error } = await _supabase.from('overcooked_orders').insert([{ items: itemsStr, total_price: totalPrice, table_no: 'Table-1' }]);
         
-        if (!error) { 
-            alert("下單成功！"); 
+        if (error) {
+            console.error('下單失敗', error);
+            alert("下單失敗，請再試一次");
+            return;
+        }
+        if (!error) {
+            alert("下單成功！");
             cart = []; 
             updateCartUI();
             document.getElementById('cart-details').classList.remove('show');
