@@ -58,6 +58,10 @@
         }
         .tab-btn.record-tab.active { border-bottom: 2px solid var(--lv-dark);
         }
+        .sub-tabs { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 18px; scrollbar-width: none; }
+        .sub-tabs::-webkit-scrollbar { display: none; }
+        .sub-btn { background: #fff; border: 1px solid var(--lv-border); color: #999; padding: 7px 16px; border-radius: 999px; font-size: 0.8rem; letter-spacing: 1px; white-space: nowrap; cursor: pointer; transition: 0.3s; }
+        .sub-btn.active { background: var(--lv-dark); color: var(--lv-gold); border-color: var(--lv-dark); }
 
         /* Views */
         .view-container { display: none;
@@ -269,6 +273,7 @@
     let alertedOrderIds = new Set();
     let orderPollTimer = null;
     let currentCategory = "";
+    let currentSub = "全部";
 
     function setSoundStatus(text) {
         const el = document.getElementById('sound-status');
@@ -362,6 +367,7 @@
             }
         });
 
+    const EXTRA_ITEMS = [{"id": -1, "category": "飲品·酒精", "sort category": 2, "sort name": 20, "name": "金色時刻：精選香檳", "price": 98, "description": "細緻氣泡如金色珠鏈緩緩升起，果香與烘烤氣息交織，為相聚時刻添上璀璨光芒。", "image_url": "https://static.vecteezy.com/ti/gratis-fotos/p2/51968659-twee-champagne-fluiten-gevulde-met-bruisend-drinken-aan-reflecterende-oppervlakte-met-sprankelend-achtergrond-gratis-foto.jpeg", "is_available": true}, {"id": -2, "category": "飲品·酒精", "sort category": 2, "sort name": 21, "name": "波爾多之夜：醇厚紅酒", "price": 88, "description": "深邃酒紅如天鵝絨夜幕，黑櫻桃與香料餘韻層層展開，沉穩而迷人。", "image_url": "https://zendine.co/_next/image/?url=https%3A%2F%2Fd3nrav7vo3lya8.cloudfront.net%2Fprofile_photos%2Fwine-bar%2F63p.webp&w=1080&q=75", "is_available": true}, {"id": -3, "category": "飲品·酒精", "sort category": 2, "sort name": 22, "name": "琥珀工坊：特調雞尾酒", "price": 88, "description": "琥珀酒液盛於水晶杯中，柑橘皮香輕輕點綴，如工坊匠人精心打磨的作品。", "image_url": "https://static.vecteezy.com/system/resources/thumbnails/075/631/048/small/elegant-cocktail-in-a-crystal-glass-photo.jpg", "is_available": true}, {"id": -4, "category": "甜品·精選", "sort category": 3, "sort name": 2, "name": "老花珠寶：Monogram 馬卡龍", "price": 58, "description": "繽紛馬卡龍印上經典圖騰，如珠寶盒中整齊陳列的珍藏，精緻得令人不忍下口。", "image_url": "https://galavante.com/wp-content/uploads/2024/07/LV-Cafe-1-737x1024.png?id=29075", "is_available": true}, {"id": -5, "category": "甜品·糕點", "sort category": 3, "sort name": 21, "name": "粉紅信物：玫瑰馬卡龍", "price": 48, "description": "柔粉外殼夾著玫瑰香氣，如一封繫上絲帶的情書，甜美而優雅。", "image_url": "https://stat.ameba.jp/user_images/20260115/21/m-maii/80/2f/j/o1080143015741254975.jpg?caw=800", "is_available": true}];
     let cart = [];
     let fullMenu = [];
 
@@ -372,9 +378,9 @@
             .order('"sort category"', { ascending: true })
             .order('"sort name"', { ascending: true });
         
-        if (!error) fullMenu = menuData || [];
+        if (!error) fullMenu = [...(menuData || []), ...EXTRA_ITEMS].sort((a,b) => (a['sort category']-b['sort category']) || (a['sort name']-b['sort name']));
 
-        const cats = [...new Set(fullMenu.map(i => i.category))];
+        const cats = [...new Set(fullMenu.map(i => (i.category || '').split('·')[0]))];
         const tabsContainer = document.getElementById('category-tabs');
         if (!targetCategory && cats.length > 0) targetCategory = cats[0];
         currentCategory = targetCategory;
@@ -393,6 +399,7 @@
 
     function changeTab(btn, cat) {
         currentCategory = cat;
+        currentSub = '全部';
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById('menu-view').classList.add('active');
@@ -413,10 +420,24 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function changeSub(sub) {
+        currentSub = sub;
+        renderMenu(currentCategory);
+    }
+
     function renderMenu(cat) {
         const container = document.getElementById('menu-container');
         container.innerHTML = '';
-        const items = fullMenu.filter(i => i.category === cat);
+        const inCat = fullMenu.filter(i => (i.category || '').split('·')[0] === cat);
+        const subs = [...new Set(inCat.map(i => (i.category || '').split('·')[1]).filter(Boolean))];
+        if (subs.length > 1) {
+            const bar = document.createElement('div');
+            bar.className = 'sub-tabs';
+            bar.innerHTML = ['全部', ...subs].map(sub =>
+                `<button class="sub-btn ${sub === currentSub ? 'active' : ''}" onclick="changeSub('${sub}')">${sub}</button>`).join('');
+            container.appendChild(bar);
+        }
+        const items = currentSub === '全部' ? inCat : inCat.filter(i => (i.category || '').split('·')[1] === currentSub);
         
         items.forEach(item => {
             const isAvail = String(item.is_available).toUpperCase() === 'TRUE';
