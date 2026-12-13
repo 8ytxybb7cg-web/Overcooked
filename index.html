@@ -367,7 +367,7 @@
             }
         });
 
-    const EXTRA_ITEMS = [{"id": -1, "category": "飲品·酒精", "sort category": 3, "sort name": 20, "name": "金色時刻：精選香檳", "price": 98, "description": "細緻氣泡如金色珠鏈緩緩升起，果香與烘烤氣息交織，為相聚時刻添上璀璨光芒。 pos:15%", "image_url": "https://static.vecteezy.com/ti/gratis-fotos/p2/51968659-twee-champagne-fluiten-gevulde-met-bruisend-drinken-aan-reflecterende-oppervlakte-met-sprankelend-achtergrond-gratis-foto.jpeg", "is_available": true}, {"id": -2, "category": "飲品·酒精", "sort category": 3, "sort name": 21, "name": "波爾多之夜：醇厚紅酒", "price": 88, "description": "深邃酒紅如天鵝絨夜幕，黑櫻桃與香料餘韻層層展開，沉穩而迷人。 pos:35%", "image_url": "https://zendine.co/_next/image/?url=https%3A%2F%2Fd3nrav7vo3lya8.cloudfront.net%2Fprofile_photos%2Fwine-bar%2F63p.webp&w=1080&q=75", "is_available": true}, {"id": -3, "category": "飲品·酒精", "sort category": 3, "sort name": 22, "name": "琥珀工坊：特調雞尾酒", "price": 88, "description": "琥珀酒液盛於水晶杯中，柑橘皮香輕輕點綴，如工坊匠人精心打磨的作品。", "image_url": "https://static.vecteezy.com/system/resources/thumbnails/075/631/048/small/elegant-cocktail-in-a-crystal-glass-photo.jpg", "is_available": true}, {"id": -4, "category": "甜品·精選", "sort category": 4, "sort name": 1, "name": "老花珠寶：Monogram 馬卡龍", "price": 58, "description": "繽紛馬卡龍印上經典圖騰，如珠寶盒中整齊陳列的珍藏，精緻得令人不忍下口。", "image_url": "https://www.pursebop.com/wp-content/uploads/2022/07/e4e18714-7f40-bb4e-ea1c-f545a38de8b2.png", "is_available": true}, {"id": -5, "category": "甜品·精選", "sort category": 4, "sort name": 2, "name": "粉紅信物：玫瑰馬卡龍", "price": 48, "description": "柔粉外殼夾著玫瑰香氣，如一封繫上絲帶的情書，甜美而優雅。", "image_url": "https://stat.ameba.jp/user_images/20260115/21/m-maii/80/2f/j/o1080143015741254975.jpg?caw=800", "is_available": true}];
+    const EXTRA_ITEMS = [{"id": -1, "category": "飲品·酒精", "sort category": 3, "sort name": 20, "name": "金色時刻：精選香檳", "price": 98, "description": "細緻氣泡如金色珠鏈緩緩升起，果香與烘烤氣息交織，為相聚時刻添上璀璨光芒。 pos:center fit:contain", "image_url": "https://static.vecteezy.com/ti/gratis-fotos/p2/51968659-twee-champagne-fluiten-gevulde-met-bruisend-drinken-aan-reflecterende-oppervlakte-met-sprankelend-achtergrond-gratis-foto.jpeg", "is_available": true}, {"id": -2, "category": "飲品·酒精", "sort category": 3, "sort name": 21, "name": "波爾多之夜：醇厚紅酒", "price": 88, "description": "深邃酒紅如天鵝絨夜幕，黑櫻桃與香料餘韻層層展開，沉穩而迷人。 pos:25%", "image_url": "https://zendine.co/_next/image/?url=https%3A%2F%2Fd3nrav7vo3lya8.cloudfront.net%2Fprofile_photos%2Fwine-bar%2F63p.webp&w=1080&q=75", "is_available": true}, {"id": -3, "category": "飲品·酒精", "sort category": 3, "sort name": 22, "name": "琥珀工坊：特調雞尾酒", "price": 88, "description": "琥珀酒液盛於水晶杯中，柑橘皮香輕輕點綴，如工坊匠人精心打磨的作品。", "image_url": "https://static.vecteezy.com/system/resources/thumbnails/075/631/048/small/elegant-cocktail-in-a-crystal-glass-photo.jpg", "is_available": true}, {"id": -4, "category": "甜品·精選", "sort category": 4, "sort name": 1, "name": "老花珠寶：Monogram 馬卡龍", "price": 58, "description": "繽紛馬卡龍印上經典圖騰，如珠寶盒中整齊陳列的珍藏，精緻得令人不忍下口。", "image_url": "https://pbs.twimg.com/media/GVppf5tWMAAH4go.jpg", "is_available": true}, {"id": -5, "category": "甜品·精選", "sort category": 4, "sort name": 2, "name": "粉紅信物：玫瑰馬卡龍", "price": 48, "description": "柔粉外殼夾著玫瑰香氣，如一封繫上絲帶的情書，甜美而優雅。", "image_url": "https://stat.ameba.jp/user_images/20260115/21/m-maii/80/2f/j/o1080143015741254975.jpg?caw=800", "is_available": true}];
     let cart = [];
     let fullMenu = [];
 
@@ -446,14 +446,20 @@
             let imgPos = "center", rawDesc = item.description || "", cleanDesc = rawDesc;
             const posMatch = rawDesc.match(/pos:\s*([^,;]+)/i);
             if (posMatch) {
-                imgPos = posMatch[1].trim(); 
+                imgPos = posMatch[1].trim();
                 cleanDesc = rawDesc.replace(/pos:\s*[^,;]+/i, "").trim();
+            }
+            let imgFit = "cover";
+            const fitMatch = cleanDesc.match(/fit:\s*([^,;]+)/i);
+            if (fitMatch) {
+                imgFit = fitMatch[1].trim();
+                cleanDesc = cleanDesc.replace(/fit:\s*[^,;]+/i, "").trim();
             }
 
             const div = document.createElement('div');
             div.className = `menu-item ${!isAvail ? 'unavailable' : ''}`;
             div.innerHTML = `
-                <img src="${item.image_url}" class="item-img" style="object-position: center ${imgPos}" onerror="this.src='https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=400'">
+                <img src="${item.image_url}" class="item-img" style="object-position: center ${imgPos}; object-fit: ${imgFit}; background-color: #111" onerror="this.src='https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=400'">
                 <div class="item-info">
                     <p class="item-name">${item.name}</p>
                     <p class="item-desc">${cleanDesc}</p>
