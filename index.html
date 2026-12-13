@@ -261,6 +261,8 @@
     // Admin 新訂單提示：只播聲音，Realtime + 輪詢備援
     const orderAlertSound = new Audio(encodeURI('ScreenRecording_02-02-2026 21-26-23_1.m4a'));
     orderAlertSound.preload = 'auto';
+    orderAlertSound.volume = 1;
+    orderAlertSound.playsInline = true;
     let isAdmin = false;
     let soundUnlocked = false;
     let lastSeenOrderId = null;
@@ -275,11 +277,15 @@
 
     async function unlockOrderSound(test = false) {
         try {
+            orderAlertSound.pause();
             orderAlertSound.muted = !test;
+            orderAlertSound.volume = 1;
             orderAlertSound.currentTime = 0;
             await orderAlertSound.play();
-            orderAlertSound.pause();
-            orderAlertSound.currentTime = 0;
+            if (!test) {
+                orderAlertSound.pause();
+                orderAlertSound.currentTime = 0;
+            }
             orderAlertSound.muted = false;
             soundUnlocked = true;
             setSoundStatus(test ? '提示聲：已開啟（啱啱試播）' : '提示聲：已開啟');
@@ -295,7 +301,9 @@
 
     async function playOrderAlert() {
         try {
+            orderAlertSound.pause();
             orderAlertSound.muted = false;
+            orderAlertSound.volume = 1;
             orderAlertSound.currentTime = 0;
             await orderAlertSound.play();
             soundUnlocked = true;
