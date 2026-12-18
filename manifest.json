@@ -1,0 +1,15 @@
+{
+  "name": "Overcooked Cafe",
+  "short_name": "Overcooked",
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#171412",
+  "background_color": "#171412",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
