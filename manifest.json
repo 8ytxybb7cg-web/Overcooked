@@ -3,8 +3,8 @@
   "short_name": "Overcooked",
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#171412",
-  "background_color": "#171412",
+  "theme_color": "#f6efe3",
+  "background_color": "#f6efe3",
   "icons": [
     {
       "src": "icon.png",
